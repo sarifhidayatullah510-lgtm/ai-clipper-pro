@@ -1,0 +1,125 @@
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI CLIPPER PRO</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0b1020;color:white;font-family:Arial}
+header{padding:22px;background:#151d32}
+h1{color:#63e6be;margin:0}
+main{max-width:700px;margin:auto;padding:18px}
+.panel{background:#151d32;padding:20px;border-radius:15px;margin-bottom:18px}
+.upload{display:block;padding:25px;text-align:center;border:2px dashed #63e6be;border-radius:12px;color:#63e6be}
+input[type=file]{display:none}
+input[type=number]{width:100%;padding:13px;margin:10px 0;background:#0b1020;color:white;border:1px solid #52617d;border-radius:8px}
+video{width:100%;margin-top:15px}
+button{width:100%;padding:15px;background:#63e6be;border:0;border-radius:9px;font-weight:bold;margin-top:12px}
+button:disabled{opacity:.4}
+a{color:#63e6be;display:block;margin-top:20px}
+</style>
+</head>
+<body>
+<header>
+<h1>✂ AI CLIPPER PRO</h1>
+<p>Make short videos easily</p>
+</header>
+<main>
+<div class="panel">
+<h3>🎬 Upload Video</h3>
+<label class="upload" for="file">PILIH VIDEO DARI HP</label>
+<input id="file" type="file" accept="video/*">
+<video id="video" controls playsinline></video>
+<p id="info">Belum ada video.</p>
+</div>
+
+<div class="panel">
+<h3>⏱ Atur Durasi Klip</h3>
+<label>Mulai (detik)</label>
+<input id="start" type="number" value="0" min="0">
+<label>Selesai (detik)</label>
+<input id="end" type="number" value="30" min="1">
+<button id="make" disabled>BUAT KLIP</button>
+<p id="status">Upload video terlebih dahulu.</p>
+</div>
+
+<div class="panel">
+<h3>📥 Hasil Klip</h3>
+<video id="result" controls playsinline></video>
+<a id="download" hidden download="ai-clip.webm">DOWNLOAD VIDEO</a>
+</div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+let source=null,output=null;
+
+$("file").onchange=()=>{
+ const f=$("file").files[0];
+ if(!f)return;
+ if(source)URL.revokeObjectURL(source);
+ source=URL.createObjectURL(f);
+ $("video").src=source;
+ $("video").onloadedmetadata=()=>{
+  $("info").textContent="Durasi: "+$("video").duration.toFixed(1)+" detik";
+  $("end").value=Math.min(30,Math.floor($("video").duration));
+  $("make").disabled=false;
+  $("status").textContent="Video siap dipotong.";
+ };
+};
+
+$("make").onclick=async()=>{
+ const v=$("video"),a=Number($("start").value),b=Number($("end").value);
+ if(a<0||b<=a||b>v.duration){
+  $("status").textContent="Durasi tidak valid.";
+  return;
+ }
+ if(!v.captureStream||!window.MediaRecorder){
+  $("status").textContent="Browser tidak mendukung fitur ini.";
+  return;
+ }
+ $("make").disabled=true;
+ $("status").textContent="Memproses video...";
+ try{
+  v.pause();
+  await new Promise(resolve=>{
+   v.addEventListener("seeked",resolve,{once:true});
+   v.currentTime=a;
+  });
+  const stream=v.captureStream();
+  const mime=MediaRecorder.isTypeSupported("video/webm;codecs=vp8")?"video/webm;codecs=vp8":"video/webm";
+  const rec=new MediaRecorder(stream,{mimeType:mime});
+  const chunks=[];
+  rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
+  rec.onstop=()=>{
+   if(output)URL.revokeObjectURL(output);
+   output=URL.createObjectURL(new Blob(chunks,{type:"video/webm"}));
+   $("result").src=output;
+   $("download").href=output;
+   $("download").hidden=false;
+   $("status").textContent="Klip berhasil dibuat!";
+   $("make").disabled=false;
+  };
+  rec.onerror=()=>{
+   $("status").textContent="Perekaman gagal.";
+   $("make").disabled=false;
+  };
+  rec.start();
+  await v.play();
+  const check=()=>{
+   if(v.currentTime>=b){
+    v.pause();
+    v.removeEventListener("timeupdate",check);
+    if(rec.state==="recording")rec.stop();
+   }
+  };
+  v.addEventListener("timeupdate",check);
+ }catch(e){
+  $("status").textContent="Gagal: "+e.message;
+  $("make").disabled=false;
+ }
+};
+</script>
+</body>
+</html>
