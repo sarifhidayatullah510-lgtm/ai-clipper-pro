@@ -3,33 +3,37 @@
 <html lang="id">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AI CLIPPER PRO</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#0b1020;color:white;font-family:Arial}
-header{padding:22px;background:#151d32}
+body{margin:0;background:#080d18;color:white;font-family:Arial,sans-serif}
+header{padding:22px;background:#111c30;text-align:center;border-bottom:1px solid #263750}
 h1{color:#63e6be;margin:0}
+header p{color:#9aabc0}
 main{max-width:700px;margin:auto;padding:18px}
-.panel{background:#151d32;padding:20px;border-radius:15px;margin-bottom:18px}
-.upload{display:block;padding:25px;text-align:center;border:2px dashed #63e6be;border-radius:12px;color:#63e6be}
+.panel{background:#111c30;padding:20px;border-radius:15px;margin-bottom:18px}
+h3{margin-top:0;color:#63e6be}
+.upload{display:block;padding:20px;border:2px dashed #63e6be;border-radius:12px;text-align:center;cursor:pointer}
 input[type=file]{display:none}
-input[type=number]{width:100%;padding:13px;margin:10px 0;background:#0b1020;color:white;border:1px solid #52617d;border-radius:8px}
-video{width:100%;margin-top:15px}
-button{width:100%;padding:15px;background:#63e6be;border:0;border-radius:9px;font-weight:bold;margin-top:12px}
+video{width:100%;margin-top:15px;border-radius:10px;background:#000}
+input[type=number]{width:100%;padding:13px;margin:7px 0 15px;background:#080d18;color:white;border:1px solid #40516a;border-radius:8px}
+button{width:100%;padding:15px;background:#63e6be;color:#07121b;border:0;border-radius:9px;font-weight:bold;margin-top:10px;font-size:15px;cursor:pointer}
 button:disabled{opacity:.4}
-a{color:#63e6be;display:block;margin-top:20px}
+.secondary{background:#273b55;color:white}
+#info,#status{color:#a9bacd;font-size:14px}
+a{color:#63e6be;display:block;margin-top:18px;text-align:center}
 </style>
 </head>
 <body>
 <header>
 <h1>✂ AI CLIPPER PRO</h1>
-<p>Make short videos easily</p>
+<p>Smart Video Clipper Studio</p>
 </header>
 <main>
 <div class="panel">
 <h3>🎬 Upload Video</h3>
-<label class="upload" for="file">PILIH VIDEO DARI HP</label>
+<label class="upload" for="file">📁 PILIH VIDEO DARI HP</label>
 <input id="file" type="file" accept="video/*">
 <video id="video" controls playsinline></video>
 <p id="info">Belum ada video.</p>
@@ -38,86 +42,156 @@ a{color:#63e6be;display:block;margin-top:20px}
 <div class="panel">
 <h3>⏱ Atur Durasi Klip</h3>
 <label>Mulai (detik)</label>
-<input id="start" type="number" value="0" min="0">
+<input id="start" type="number" min="0" value="0" step="0.1">
 <label>Selesai (detik)</label>
-<input id="end" type="number" value="30" min="1">
-<button id="make" disabled>BUAT KLIP</button>
-<p id="status">Upload video terlebih dahulu.</p>
+<input id="end" type="number" min="1" value="15" step="0.1">
+<button class="secondary" id="preview" disabled>▶ Preview Klip</button>
+<button id="export" disabled>✂ POTONG & EXPORT VIDEO</button>
+<p id="status">Silakan upload video terlebih dahulu.</p>
+<a id="download" hidden>⬇ DOWNLOAD HASIL VIDEO</a>
 </div>
 
 <div class="panel">
-<h3>📥 Hasil Klip</h3>
-<video id="result" controls playsinline></video>
-<a id="download" hidden download="ai-clip.webm">DOWNLOAD VIDEO</a>
+<h3>🚀 AI CLIPPER PRO</h3>
+<p>Versi awal: upload, atur durasi, preview dan export klip secara lokal.</p>
+<p id="note">Fitur analisis AI otomatis akan dikembangkan pada tahap berikutnya.</p>
 </div>
 </main>
 <script>
-const $=id=>document.getElementById(id);
-let source=null,output=null;
+const file=document.getElementById('file');
+const video=document.getElementById('video');
+const start=document.getElementById('start');
+const end=document.getElementById('end');
+const preview=document.getElementById('preview');
+const exportBtn=document.getElementById('export');
+const status=document.getElementById('status');
+const download=document.getElementById('download');
+let videoURL=null;
 
-$("file").onchange=()=>{
- const f=$("file").files[0];
+file.onchange=()=>{
+ const f=file.files[0];
  if(!f)return;
- if(source)URL.revokeObjectURL(source);
- source=URL.createObjectURL(f);
- $("video").src=source;
- $("video").onloadedmetadata=()=>{
-  $("info").textContent="Durasi: "+$("video").duration.toFixed(1)+" detik";
-  $("end").value=Math.min(30,Math.floor($("video").duration));
-  $("make").disabled=false;
-  $("status").textContent="Video siap dipotong.";
- };
+ if(videoURL)URL.revokeObjectURL(videoURL);
+ videoURL=URL.createObjectURL(f);
+ video.src=videoURL;
+ download.hidden=true;
+ status.textContent='Memuat video...';
 };
 
-$("make").onclick=async()=>{
- const v=$("video"),a=Number($("start").value),b=Number($("end").value);
- if(a<0||b<=a||b>v.duration){
-  $("status").textContent="Durasi tidak valid.";
-  return;
+video.onloadedmetadata=()=>{
+ start.value=0;
+ end.value=Math.min(15,video.duration).toFixed(1);
+ end.max=video.duration;
+ document.getElementById('info').textContent=
+ 'Durasi video: '+video.duration.toFixed(1)+' detik';
+ preview.disabled=false;
+ exportBtn.disabled=false;
+ status.textContent='Video siap diproses.';
+};
+
+function getTimes(){
+ const s=Number(start.value);
+ const e=Number(end.value);
+ if(!Number.isFinite(s)||!Number.isFinite(e)||
+ s<0||e>video.duration||e<=s){
+  throw Error('Periksa waktu mulai dan selesai.');
  }
- if(!v.captureStream||!window.MediaRecorder){
-  $("status").textContent="Browser tidak mendukung fitur ini.";
-  return;
- }
- $("make").disabled=true;
- $("status").textContent="Memproses video...";
+ return {s,e};
+}
+
+async function seek(time){
+ if(Math.abs(video.currentTime-time)<0.05)return;
+ await new Promise((resolve,reject)=>{
+  video.addEventListener('seeked',resolve,{once:true});
+  video.addEventListener('error',reject,{once:true});
+  video.currentTime=time;
+ });
+}
+
+preview.onclick=async()=>{
  try{
-  v.pause();
-  await new Promise(resolve=>{
-   v.addEventListener("seeked",resolve,{once:true});
-   v.currentTime=a;
-  });
-  const stream=v.captureStream();
-  const mime=MediaRecorder.isTypeSupported("video/webm;codecs=vp8")?"video/webm;codecs=vp8":"video/webm";
-  const rec=new MediaRecorder(stream,{mimeType:mime});
-  const chunks=[];
-  rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
-  rec.onstop=()=>{
-   if(output)URL.revokeObjectURL(output);
-   output=URL.createObjectURL(new Blob(chunks,{type:"video/webm"}));
-   $("result").src=output;
-   $("download").href=output;
-   $("download").hidden=false;
-   $("status").textContent="Klip berhasil dibuat!";
-   $("make").disabled=false;
-  };
-  rec.onerror=()=>{
-   $("status").textContent="Perekaman gagal.";
-   $("make").disabled=false;
-  };
-  rec.start();
-  await v.play();
-  const check=()=>{
-   if(v.currentTime>=b){
-    v.pause();
-    v.removeEventListener("timeupdate",check);
-    if(rec.state==="recording")rec.stop();
+  const {s,e}=getTimes();
+  await seek(s);
+  video.play();
+  status.textContent='Preview sedang diputar.';
+  video.ontimeupdate=()=>{
+   if(video.currentTime>=e){
+    video.pause();
+    video.ontimeupdate=null;
+    status.textContent='Preview selesai.';
    }
   };
-  v.addEventListener("timeupdate",check);
- }catch(e){
-  $("status").textContent="Gagal: "+e.message;
-  $("make").disabled=false;
+ }catch(err){alert(err.message);}
+};
+
+exportBtn.onclick=async()=>{
+ let recorder;
+ let stream;
+ try{
+  const {s,e}=getTimes();
+  const capture=video.captureStream||video.mozCaptureStream;
+  if(!capture)throw Error('Browser belum mendukung perekaman video. Coba Chrome terbaru.');
+  if(!window.MediaRecorder)throw Error('MediaRecorder tidak didukung browser ini.');
+
+  exportBtn.disabled=true;
+  preview.disabled=true;
+  download.hidden=true;
+  status.textContent='Menyiapkan video...';
+
+  video.pause();
+  await seek(s);
+  stream=capture.call(video);
+
+  const types=[
+   'video/webm;codecs=vp9,opus',
+   'video/webm;codecs=vp8,opus',
+   'video/webm'
+  ];
+  const mime=types.find(t=>MediaRecorder.isTypeSupported(t));
+  recorder=new MediaRecorder(stream,mime?{mimeType:mime}:{});
+  const chunks=[];
+
+  recorder.ondataavailable=ev=>{
+   if(ev.data.size)chunks.push(ev.data);
+  };
+
+  recorder.onstop=()=>{
+   const blob=new Blob(chunks,{type:recorder.mimeType||'video/webm'});
+   const url=URL.createObjectURL(blob);
+   download.href=url;
+   download.download='AI-CLIPPER-PRO.webm';
+   download.hidden=false;
+   status.textContent='Selesai! Video berhasil dibuat.';
+   exportBtn.disabled=false;
+   preview.disabled=false;
+   stream.getTracks().forEach(t=>t.stop());
+   video.pause();
+  };
+
+  recorder.onerror=()=>{
+   status.textContent='Gagal merekam video. Coba lagi.';
+   exportBtn.disabled=false;
+   preview.disabled=false;
+   stream.getTracks().forEach(t=>t.stop());
+  };
+
+  recorder.start(250);
+  await video.play();
+
+  video.ontimeupdate=()=>{
+   status.textContent='Memproses video... '+Math.min(100,Math.round((video.currentTime-s)/(e-s)*100))+'%';
+   if(video.currentTime>=e&&recorder.state==='recording'){
+    video.pause();
+    recorder.stop();
+    video.ontimeupdate=null;
+   }
+  };
+ }catch(err){
+  if(recorder&&recorder.state==='recording')recorder.stop();
+  else if(stream)stream.getTracks().forEach(t=>t.stop());
+  status.textContent='Error: '+err.message;
+  exportBtn.disabled=false;
+  preview.disabled=false;
  }
 };
 </script>
