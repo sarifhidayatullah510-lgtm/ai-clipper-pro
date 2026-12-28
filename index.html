@@ -277,7 +277,7 @@ autoAnalyze.onclick=async()=>{
  }catch(e){autoStatus.textContent='Analisis gagal: '+e.message;}
  finally{try{await autoSeek(Math.min(prior,Math.max(0,video.duration-.08)));}catch(e){}if(wasPlaying)video.play().catch(()=>{});autoBusy=false;autoAnalyze.disabled=false;}
 };
-\nconst API_BASE = 'https://ai-clipper-pro-link-api.sarifhidayatullah510.workers.dev';
+const API_BASE = 'https://ai-clipper-pro-link-api.sarifhidayatullah510.workers.dev';
 
 async function checkBackend() {
   try {
