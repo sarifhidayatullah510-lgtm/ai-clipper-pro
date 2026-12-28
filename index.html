@@ -78,48 +78,52 @@ const download=document.getElementById('download');
 let videoURL=null;
 
 file.addEventListener('change',()=>{
- const f=file.files && file.files[0];
- if(!f)return;
- const allowed=/\.(mp4|m4v|mov|webm|3gp|mkv)$/i.test(f.name)||/^video\//i.test(f.type);
- if(!allowed){
-  status.textContent='File tidak dikenali sebagai video. Pilih MP4 atau MOV.';
-  document.getElementById('info').textContent='Format file tidak didukung.';
-  file.value='';
+ const selected=file.files && file.files[0];
+ if(!selected){status.textContent='Belum ada file yang dipilih.';return;}
+ if(selected.size===0){
+  status.textContent='File terbaca kosong. Coba pilih video dari folder Download atau DCIM.';
   return;
  }
- if(videoURL)URL.revokeObjectURL(videoURL);
- videoURL=URL.createObjectURL(f);
+ if(videoURL){URL.revokeObjectURL(videoURL);videoURL=null;}
  video.pause();
  video.removeAttribute('src');
  video.load();
- video.src=videoURL;
- video.load();
+ try{
+  videoURL=URL.createObjectURL(selected);
+  video.src=videoURL;
+  video.load();
+ }catch(err){
+  status.textContent='Browser gagal membuka file: '+err.message;
+  return;
+ }
  download.hidden=true;
  preview.disabled=true;
  exportBtn.disabled=true;
- status.textContent='Memuat video: '+f.name;
- document.getElementById('info').textContent='File dipilih: '+f.name+' ('+(f.size/1024/1024).toFixed(1)+' MB). Menyiapkan preview...';
+ const mb=(selected.size/1048576).toFixed(1);
+ status.textContent='File diterima ('+mb+' MB). Membaca video...';
+ document.getElementById('info').textContent='Terpilih: '+selected.name+' • '+mb+' MB • tipe: '+(selected.type||'tidak diketahui');
 });
-video.addEventListener('loadedmetadata',()=>{
- if(!Number.isFinite(video.duration)||video.duration<=0){
-  status.textContent='Durasi video tidak terbaca. Coba file MP4 lain.';
-  return;
- }
+function markVideoReady(){
+ if(!video.src||!Number.isFinite(video.duration)||video.duration<=0)return;
  start.value=0;
  end.value=Math.min(15,video.duration).toFixed(1);
  end.max=video.duration;
- document.getElementById('info').textContent='Video siap: '+video.duration.toFixed(1)+' detik • '+(video.videoWidth||'?')+'×'+(video.videoHeight||'?');
+ document.getElementById('info').textContent='Video siap: '+video.duration.toFixed(1)+' detik • '+video.videoWidth+'×'+video.videoHeight;
  preview.disabled=false;
  exportBtn.disabled=false;
- const a=document.getElementById('autoAnalyze');if(a)a.disabled=video.duration<5;
+ const auto=document.getElementById('autoAnalyze');if(auto)auto.disabled=video.duration<5;
  status.textContent='Video berhasil dimuat dan siap diproses.';
-});
+}
+video.addEventListener('loadedmetadata',markVideoReady);
+video.addEventListener('loadeddata',markVideoReady);
+video.addEventListener('canplay',markVideoReady);
 video.addEventListener('error',()=>{
  const code=video.error?video.error.code:0;
- const messages={1:'Pemuatan video dibatalkan.',2:'Gagal membaca file video. Coba pilih ulang.',3:'Format atau codec video tidak didukung browser. Coba MP4 (H.264).',4:'Format video tidak dikenali. Coba MP4 (H.264).'};
- status.textContent=messages[code]||'Video gagal dibuka. Coba file MP4 (H.264) yang tersimpan di HP.';
+ const messages={1:'Pemuatan video dibatalkan.',2:'Gagal membaca file video. Coba pilih ulang dari folder Download atau DCIM.',3:'Codec video tidak didukung. Coba MP4 dengan codec H.264.',4:'Format video tidak dikenali browser. Coba MP4 dengan codec H.264.'};
+ const msg=messages[code]||'Video gagal dibuka (kode '+code+').';
+ status.textContent=msg;
+ document.getElementById('info').textContent=msg+' File: '+(file.files&&file.files[0]?file.files[0].name:'tidak tersedia');
 });
-
 video.onloadedmetadata=()=>{
  start.value=0;
  end.value=Math.min(15,video.duration).toFixed(1);
