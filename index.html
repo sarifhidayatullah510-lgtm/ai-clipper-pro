@@ -40,6 +40,15 @@ a{color:#63e6be;display:block;margin-top:18px;text-align:center}
 </div>
 
 <div class="panel">
+<div class="panel">
+<h3>✨ Cari Momen Otomatis (Beta)</h3>
+<p style="color:#a9bacd;font-size:13px">Analisis lokal berdasarkan perubahan visual antarframe. Ini membantu menemukan pergantian adegan, bukan memahami isi percakapan.</p>
+<label>Durasi kandidat (detik)</label>
+<input id="autoLength" type="number" min="5" max="60" value="15" step="1">
+<button class="secondary" id="autoAnalyze" disabled>🔎 ANALISIS ADEGAN</button>
+<p id="autoStatus" style="color:#a9bacd;font-size:13px">Upload video untuk mengaktifkan analisis.</p>
+<div id="autoResults"></div>
+</div>
 <h3>⏱ Atur Durasi Klip</h3>
 <label>Mulai (detik)</label>
 <input id="start" type="number" min="0" value="0" step="0.1">
