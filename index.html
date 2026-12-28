@@ -75,42 +75,16 @@ const status=document.getElementById('status');
 const download=document.getElementById('download');
 let videoURL=null;
 
-function handleSelectedVideo(){
- const selected=file.files && file.files.item(0);
- if(!selected){
-  document.getElementById('info').textContent='Belum ada video yang diterima browser. Coba pilih melalui File Manager, bukan Google Foto.';
-  status.textContent='Pemilih file ditutup tanpa mengirim file ke halaman.';
-  return;
- }
- if(selected.size===0){
-  status.textContent='File terbaca kosong. Coba pilih video lain dari Download atau DCIM.';
-  return;
- }
- if(videoURL){URL.revokeObjectURL(videoURL);videoURL=null;}
- video.pause();
- video.removeAttribute('src');
- video.load();
- try{
-  videoURL=URL.createObjectURL(selected);
-  video.src=videoURL;
-  video.load();
- }catch(err){
-  status.textContent='Gagal membuat pratinjau: '+err.message;
-  return;
- }
- download.hidden=true;preview.disabled=true;exportBtn.disabled=true;
- const mb=(selected.size/1048576).toFixed(1);
- status.textContent='File diterima ('+mb+' MB). Sedang membaca video...';
- document.getElementById('info').textContent='File: '+selected.name+' • '+mb+' MB • '+(selected.type||'tipe tidak diketahui');
-}
-file.addEventListener('change',handleSelectedVideo);
-file.addEventListener('input',handleSelectedVideo);
-file.addEventListener('click',()=>{status.textContent='Menunggu pilihan video dari HP...';});
-window.addEventListener('focus',()=>setTimeout(()=>{
- if(!file.files||!file.files.length){
-  status.textContent='Belum ada file yang dikirim dari pemilih Android. Coba buka File Manager lalu pilih video.';
- }
-},700));
+file.onchange=()=>{
+ const f=file.files && file.files[0];
+ if(!f)return;
+ if(videoURL)URL.revokeObjectURL(videoURL);
+ videoURL=URL.createObjectURL(f);
+ video.src=videoURL;
+ download.hidden=true;
+ status.textContent='Memuat video...';
+ document.getElementById('info').textContent='File dipilih: '+f.name;
+};
 function markVideoReady(){
  if(!video.src||!Number.isFinite(video.duration)||video.duration<=0)return;
  start.value=0;
