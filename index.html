@@ -34,7 +34,7 @@ a{color:#63e6be;display:block;margin-top:18px;text-align:center}
 <div class="panel">
 <h3>🎬 Upload Video</h3>
 <label class="upload" for="file">📁 PILIH VIDEO DARI HP</label>
-<input id="file" type="file" accept="video/*">
+<input id="file" type="file" accept="video/*,.mp4,.m4v,.mov,.webm,.3gp,.mkv" aria-label="Pilih file video">
 <video id="video" controls playsinline></video>
 <p id="info">Belum ada video.</p>
 </div>
@@ -77,15 +77,48 @@ const status=document.getElementById('status');
 const download=document.getElementById('download');
 let videoURL=null;
 
-file.onchange=()=>{
- const f=file.files[0];
+file.addEventListener('change',()=>{
+ const f=file.files && file.files[0];
  if(!f)return;
+ const allowed=/\.(mp4|m4v|mov|webm|3gp|mkv)$/i.test(f.name)||/^video\//i.test(f.type);
+ if(!allowed){
+  status.textContent='File tidak dikenali sebagai video. Pilih MP4 atau MOV.';
+  document.getElementById('info').textContent='Format file tidak didukung.';
+  file.value='';
+  return;
+ }
  if(videoURL)URL.revokeObjectURL(videoURL);
  videoURL=URL.createObjectURL(f);
+ video.pause();
+ video.removeAttribute('src');
+ video.load();
  video.src=videoURL;
+ video.load();
  download.hidden=true;
- status.textContent='Memuat video...';
-};
+ preview.disabled=true;
+ exportBtn.disabled=true;
+ status.textContent='Memuat video: '+f.name;
+ document.getElementById('info').textContent='File dipilih: '+f.name+' ('+(f.size/1024/1024).toFixed(1)+' MB). Menyiapkan preview...';
+});
+video.addEventListener('loadedmetadata',()=>{
+ if(!Number.isFinite(video.duration)||video.duration<=0){
+  status.textContent='Durasi video tidak terbaca. Coba file MP4 lain.';
+  return;
+ }
+ start.value=0;
+ end.value=Math.min(15,video.duration).toFixed(1);
+ end.max=video.duration;
+ document.getElementById('info').textContent='Video siap: '+video.duration.toFixed(1)+' detik • '+(video.videoWidth||'?')+'×'+(video.videoHeight||'?');
+ preview.disabled=false;
+ exportBtn.disabled=false;
+ const a=document.getElementById('autoAnalyze');if(a)a.disabled=video.duration<5;
+ status.textContent='Video berhasil dimuat dan siap diproses.';
+});
+video.addEventListener('error',()=>{
+ const code=video.error?video.error.code:0;
+ const messages={1:'Pemuatan video dibatalkan.',2:'Gagal membaca file video. Coba pilih ulang.',3:'Format atau codec video tidak didukung browser. Coba MP4 (H.264).',4:'Format video tidak dikenali. Coba MP4 (H.264).'};
+ status.textContent=messages[code]||'Video gagal dibuka. Coba file MP4 (H.264) yang tersimpan di HP.';
+});
 
 video.onloadedmetadata=()=>{
  start.value=0;
