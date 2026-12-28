@@ -157,74 +157,81 @@ preview.onclick=async()=>{
  }catch(err){alert(err.message);}
 };
 
+let ffmpegInstance=null;
+let ffmpegLoading=null;
+
+async function getFFmpeg(){
+ if(ffmpegInstance)return ffmpegInstance;
+ if(!ffmpegLoading){
+  ffmpegLoading=(async()=>{
+   status.textContent='Memuat mesin export kualitas tinggi (pertama kali bisa agak lama)...';
+   const {FFmpeg}=await import('https://unpkg.com/@ffmpeg/ffmpeg@0.12.10/dist/esm/index.js');
+   const {toBlobURL}=await import('https://unpkg.com/@ffmpeg/util@0.12.1/dist/esm/index.js');
+   const ff=new FFmpeg();
+   ff.on('progress',({progress})=>{
+    status.textContent='Memproses video kualitas tinggi... '+Math.round(progress*100)+'%';
+   });
+   const base='https://unpkg.com/@ffmpeg/core@0.12.6/dist/esm';
+   await ff.load({
+    coreURL:await toBlobURL(base+'/ffmpeg-core.js','text/javascript'),
+    wasmURL:await toBlobURL(base+'/ffmpeg-core.wasm','application/wasm')
+   });
+   ffmpegInstance=ff;
+   return ff;
+  })().catch(err=>{ffmpegLoading=null;throw err;});
+ }
+ return ffmpegLoading;
+}
+
 exportBtn.onclick=async()=>{
- let recorder;
- let stream;
+ const f=file.files&&file.files[0];
+ if(!f){status.textContent='Pilih video terlebih dahulu.';return;}
+ let ff;
+ const inputName='input_video';
+ const outputName='output_video.mp4';
  try{
   const {s,e}=getTimes();
-  const capture=video.captureStream||video.mozCaptureStream;
-  if(!capture)throw Error('Browser belum mendukung perekaman video. Coba Chrome terbaru.');
-  if(!window.MediaRecorder)throw Error('MediaRecorder tidak didukung browser ini.');
-
   exportBtn.disabled=true;
   preview.disabled=true;
+  autoAnalyze.disabled=true;
   download.hidden=true;
-  status.textContent='Menyiapkan video...';
-
-  video.pause();
-  await seek(s);
-  stream=capture.call(video);
-
-  const types=[
-   'video/webm;codecs=vp9,opus',
-   'video/webm;codecs=vp8,opus',
-   'video/webm'
-  ];
-  const mime=types.find(t=>MediaRecorder.isTypeSupported(t));
-  recorder=new MediaRecorder(stream,mime?{mimeType:mime}:{});
-  const chunks=[];
-
-  recorder.ondataavailable=ev=>{
-   if(ev.data.size)chunks.push(ev.data);
-  };
-
-  recorder.onstop=()=>{
-   const blob=new Blob(chunks,{type:recorder.mimeType||'video/webm'});
-   const url=URL.createObjectURL(blob);
-   download.href=url;
-   download.download='AI-CLIPPER-PRO.webm';
-   download.hidden=false;
-   status.textContent='Selesai! Video berhasil dibuat.';
-   exportBtn.disabled=false;
-   preview.disabled=false;
-   stream.getTracks().forEach(t=>t.stop());
-   video.pause();
-  };
-
-  recorder.onerror=()=>{
-   status.textContent='Gagal merekam video. Coba lagi.';
-   exportBtn.disabled=false;
-   preview.disabled=false;
-   stream.getTracks().forEach(t=>t.stop());
-  };
-
-  recorder.start(250);
-  await video.play();
-
-  video.ontimeupdate=()=>{
-   status.textContent='Memproses video... '+Math.min(100,Math.round((video.currentTime-s)/(e-s)*100))+'%';
-   if(video.currentTime>=e&&recorder.state==='recording'){
-    video.pause();
-    recorder.stop();
-    video.ontimeupdate=null;
-   }
-  };
+  status.textContent='Menyiapkan mesin export...';
+  ff=await getFFmpeg();
+  try{await ff.deleteFile(inputName);}catch(_){}
+  try{await ff.deleteFile(outputName);}catch(_){}
+  const data=new Uint8Array(await f.arrayBuffer());
+  await ff.writeFile(inputName,data);
+  status.textContent='Memotong video dengan kualitas tinggi...';
+  const result=await ff.exec([
+   '-ss',String(s),
+   '-i',inputName,
+   '-t',String(e-s),
+   '-map','0:v:0',
+   '-map','0:a?',
+   '-c:v','libx264',
+   '-preset','veryfast',
+   '-crf','18',
+   '-c:a','aac',
+   '-b:a','192k',
+   '-movflags','+faststart',
+   outputName
+  ]);
+  if(result!==0)throw Error('FFmpeg gagal memproses video (kode '+result+').');
+  const out=await ff.readFile(outputName);
+  const blob=new Blob([out.buffer],{type:'video/mp4'});
+  const url=URL.createObjectURL(blob);
+  download.href=url;
+  download.download='AI-CLIPPER-PRO-HQ.mp4';
+  download.hidden=false;
+  status.textContent='Selesai! Export MP4 kualitas tinggi berhasil. Resolusi asli dipertahankan.';
+  await ff.deleteFile(inputName);
+  await ff.deleteFile(outputName);
  }catch(err){
-  if(recorder&&recorder.state==='recording')recorder.stop();
-  else if(stream)stream.getTracks().forEach(t=>t.stop());
-  status.textContent='Error: '+err.message;
+  status.textContent='Export gagal: '+(err&&err.message?err.message:String(err))+' Coba video lebih pendek atau ukuran lebih kecil.';
+ }finally{
   exportBtn.disabled=false;
   preview.disabled=false;
+  autoAnalyze.disabled=!(video.duration>=5);
  }
 };
 
