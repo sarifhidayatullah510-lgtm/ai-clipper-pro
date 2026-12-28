@@ -75,16 +75,21 @@ const status=document.getElementById('status');
 const download=document.getElementById('download');
 let videoURL=null;
 
-file.onchange=()=>{
+status.textContent='Script aktif. Silakan pilih video.';
+file.addEventListener('change',()=>{
  const f=file.files && file.files[0];
- if(!f)return;
+ if(!f){status.textContent='Tidak ada file yang diterima.';return;}
+ document.getElementById('info').textContent='File terdeteksi: '+f.name+' ('+(f.size/1024/1024).toFixed(1)+' MB)';
+ status.textContent='File diterima. Menyiapkan preview...';
  if(videoURL)URL.revokeObjectURL(videoURL);
  videoURL=URL.createObjectURL(f);
+ video.pause();
+ video.removeAttribute('src');
+ video.load();
  video.src=videoURL;
+ video.load();
  download.hidden=true;
- status.textContent='Memuat video...';
- document.getElementById('info').textContent='File dipilih: '+f.name;
-};
+});
 function markVideoReady(){
  if(!video.src||!Number.isFinite(video.duration)||video.duration<=0)return;
  start.value=0;
