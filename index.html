@@ -40,7 +40,6 @@ a{color:#63e6be;display:block;margin-top:18px;text-align:center}
 </div>
 
 <div class="panel">
-<div class="panel">
 <h3>✨ Cari Momen Otomatis (Beta)</h3>
 <p style="color:#a9bacd;font-size:13px">Analisis lokal berdasarkan perubahan visual antarframe. Ini membantu menemukan pergantian adegan, bukan memahami isi percakapan.</p>
 <label>Durasi kandidat (detik)</label>
@@ -48,7 +47,6 @@ a{color:#63e6be;display:block;margin-top:18px;text-align:center}
 <button class="secondary" id="autoAnalyze" disabled>🔎 ANALISIS ADEGAN</button>
 <p id="autoStatus" style="color:#a9bacd;font-size:13px">Upload video untuk mengaktifkan analisis.</p>
 <div id="autoResults"></div>
-</div>
 <h3>⏱ Atur Durasi Klip</h3>
 <label>Mulai (detik)</label>
 <input id="start" type="number" min="0" value="0" step="0.1">
@@ -77,11 +75,15 @@ const status=document.getElementById('status');
 const download=document.getElementById('download');
 let videoURL=null;
 
-file.addEventListener('change',()=>{
- const selected=file.files && file.files[0];
- if(!selected){status.textContent='Belum ada file yang dipilih.';return;}
+function handleSelectedVideo(){
+ const selected=file.files && file.files.item(0);
+ if(!selected){
+  document.getElementById('info').textContent='Belum ada video yang diterima browser. Coba pilih melalui File Manager, bukan Google Foto.';
+  status.textContent='Pemilih file ditutup tanpa mengirim file ke halaman.';
+  return;
+ }
  if(selected.size===0){
-  status.textContent='File terbaca kosong. Coba pilih video dari folder Download atau DCIM.';
+  status.textContent='File terbaca kosong. Coba pilih video lain dari Download atau DCIM.';
   return;
  }
  if(videoURL){URL.revokeObjectURL(videoURL);videoURL=null;}
@@ -93,16 +95,22 @@ file.addEventListener('change',()=>{
   video.src=videoURL;
   video.load();
  }catch(err){
-  status.textContent='Browser gagal membuka file: '+err.message;
+  status.textContent='Gagal membuat pratinjau: '+err.message;
   return;
  }
- download.hidden=true;
- preview.disabled=true;
- exportBtn.disabled=true;
+ download.hidden=true;preview.disabled=true;exportBtn.disabled=true;
  const mb=(selected.size/1048576).toFixed(1);
- status.textContent='File diterima ('+mb+' MB). Membaca video...';
- document.getElementById('info').textContent='Terpilih: '+selected.name+' • '+mb+' MB • tipe: '+(selected.type||'tidak diketahui');
-});
+ status.textContent='File diterima ('+mb+' MB). Sedang membaca video...';
+ document.getElementById('info').textContent='File: '+selected.name+' • '+mb+' MB • '+(selected.type||'tipe tidak diketahui');
+}
+file.addEventListener('change',handleSelectedVideo);
+file.addEventListener('input',handleSelectedVideo);
+file.addEventListener('click',()=>{status.textContent='Menunggu pilihan video dari HP...';});
+window.addEventListener('focus',()=>setTimeout(()=>{
+ if(!file.files||!file.files.length){
+  status.textContent='Belum ada file yang dikirim dari pemilih Android. Coba buka File Manager lalu pilih video.';
+ }
+},700));
 function markVideoReady(){
  if(!video.src||!Number.isFinite(video.duration)||video.duration<=0)return;
  start.value=0;
@@ -302,12 +310,12 @@ async function checkBackend() {
     const response = await fetch(API_BASE + '/health');
     const data = await response.json();
 
-    status.textContent = response.ok
-      ? 'Backend berhasil terhubung!'
-      : 'Backend merespons: ' + response.status;
+    document.getElementById('note').textContent = response.ok
+      ? 'Server pendukung terhubung.'
+      : 'Server pendukung merespons: ' + response.status;
 
   } catch (error) {
-    status.textContent = 'Koneksi gagal: ' + error.message;
+    document.getElementById('note').textContent = 'Server pendukung belum terhubung: ' + error.message;
   }
 }
 
