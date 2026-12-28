@@ -194,7 +194,62 @@ exportBtn.onclick=async()=>{
   preview.disabled=false;
  }
 };
-const API_BASE = 'https://ai-clipper-pro-link-api.sarifhidayatullah510.workers.dev';
+
+const autoAnalyze=document.getElementById('autoAnalyze');
+const autoStatus=document.getElementById('autoStatus');
+const autoResults=document.getElementById('autoResults');
+let autoBusy=false;
+video.addEventListener('loadedmetadata',()=>{autoAnalyze.disabled=!(video.duration>=5);});
+async function autoSeek(t){
+ if(Math.abs(video.currentTime-t)<0.04)return;
+ await new Promise((resolve,reject)=>{
+  const done=()=>{video.removeEventListener('seeked',done);video.removeEventListener('error',fail);resolve();};
+  const fail=()=>{video.removeEventListener('seeked',done);reject(Error('Tidak bisa membaca frame video.'));};
+  video.addEventListener('seeked',done,{once:true});video.addEventListener('error',fail,{once:true});video.currentTime=t;
+ });
+}
+autoAnalyze.onclick=async()=>{
+ if(autoBusy||!video.duration)return;
+ autoBusy=true;autoAnalyze.disabled=true;autoResults.innerHTML='';
+ const prior=video.currentTime,wasPlaying=!video.paused;
+ const c=document.createElement('canvas');c.width=48;c.height=27;
+ const ctx=c.getContext('2d',{willReadFrequently:true});
+ const step=Math.max(1,Math.min(3,video.duration/60)),frames=[];
+ try{
+  video.pause();
+  for(let t=0;t<video.duration;t+=step){
+   await autoSeek(Math.min(t,Math.max(0,video.duration-.08)));
+   ctx.drawImage(video,0,0,48,27);
+   const px=ctx.getImageData(0,0,48,27).data,gray=[];
+   for(let i=0;i<px.length;i+=4)gray.push((px[i]*3+px[i+1]*6+px[i+2])/10);
+   frames.push({t,gray});
+   autoStatus.textContent='Menganalisis frame '+frames.length+'...';
+  }
+  const changes=[];
+  for(let i=1;i<frames.length;i++){
+   let sum=0;for(let j=0;j<frames[i].gray.length;j++)sum+=Math.abs(frames[i].gray[j]-frames[i-1].gray[j]);
+   changes.push({t:frames[i].t,score:sum/frames[i].gray.length});
+  }
+  changes.sort((a,b)=>b.score-a.score);
+  const len=Math.max(5,Math.min(60,Number(document.getElementById('autoLength').value)||15));
+  const picks=[];
+  for(const x of changes){
+   const s=Math.max(0,Math.min(video.duration-len,x.t-len/2));
+   if(picks.every(p=>Math.abs(p.s-s)>len*.8))picks.push({s,e:Math.min(video.duration,s+len),score:x.score});
+   if(picks.length===5)break;
+  }
+  picks.forEach((p,i)=>{
+   const box=document.createElement('div');box.style.cssText='border:1px solid #40516a;border-radius:9px;padding:12px;margin-top:10px';
+   const label=document.createElement('p');label.textContent='Kandidat '+(i+1)+': '+p.s.toFixed(1)+'–'+p.e.toFixed(1)+' detik • perubahan visual '+p.score.toFixed(1);
+   const btn=document.createElement('button');btn.className='secondary';btn.textContent='PAKAI POTONGAN INI';
+   btn.onclick=()=>{start.value=p.s.toFixed(1);end.value=p.e.toFixed(1);autoSeek(p.s).then(()=>{status.textContent='Kandidat dipilih. Tekan Preview Klip.';}).catch(e=>status.textContent=e.message);};
+   box.append(label,btn);autoResults.append(box);
+  });
+  autoStatus.textContent=picks.length?'Selesai. Preview kandidat sebelum export.':'Tidak ditemukan kandidat yang cocok.';
+ }catch(e){autoStatus.textContent='Analisis gagal: '+e.message;}
+ finally{try{await autoSeek(Math.min(prior,Math.max(0,video.duration-.08)));}catch(e){}if(wasPlaying)video.play().catch(()=>{});autoBusy=false;autoAnalyze.disabled=false;}
+};
+\nconst API_BASE = 'https://ai-clipper-pro-link-api.sarifhidayatullah510.workers.dev';
 
 async function checkBackend() {
   try {
