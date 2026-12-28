@@ -15,7 +15,7 @@ main{max-width:700px;margin:auto;padding:18px}
 .panel{background:#111c30;padding:20px;border-radius:15px;margin-bottom:18px}
 h3{margin-top:0;color:#63e6be}
 .upload{display:block;padding:20px;border:2px dashed #63e6be;border-radius:12px;text-align:center;cursor:pointer}
-input[type=file]{display:none}
+input[type=file]{display:block;width:100%;margin-top:14px;padding:12px;background:#080d18;color:#fff;border:1px solid #40516a;border-radius:9px;font-size:14px;min-height:48px}
 video{width:100%;margin-top:15px;border-radius:10px;background:#000}
 input[type=number]{width:100%;padding:13px;margin:7px 0 15px;background:#080d18;color:white;border:1px solid #40516a;border-radius:8px}
 button{width:100%;padding:15px;background:#63e6be;color:#07121b;border:0;border-radius:9px;font-weight:bold;margin-top:10px;font-size:15px;cursor:pointer}
@@ -33,7 +33,7 @@ a{color:#63e6be;display:block;margin-top:18px;text-align:center}
 <main>
 <div class="panel">
 <h3>🎬 Upload Video</h3>
-<label class="upload" for="file">📁 PILIH VIDEO DARI HP</label>
+<label class="upload" for="file">📁 PILIH VIDEO DARI HP</label><p class="small">Tekan tombol Pilih file di bawah untuk membuka galeri atau pengelola file Android.</p>
 <input id="file" type="file" accept="video/*,.mp4,.m4v,.mov,.webm,.3gp,.mkv" aria-label="Pilih file video">
 <video id="video" controls playsinline></video>
 <p id="info">Belum ada video.</p>
