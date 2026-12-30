@@ -32,6 +32,20 @@ a{color:#63e6be;display:block;margin-top:18px;text-align:center}
 </header>
 <main>
 <div class="panel">
+<h3>🔗 Impor dari Link</h3>
+<p style="color:#a9bacd;font-size:13px">Tempel link video TikTok atau YouTube. Untuk melanjutkan, pastikan kamu pemilik video atau sudah mendapat izin dari pemiliknya.</p>
+<label for="sourceUrl">Link video</label>
+<input id="sourceUrl" type="url" inputmode="url" placeholder="https://www.youtube.com/watch?v=... atau https://www.tiktok.com/... " style="width:100%;padding:13px;margin:7px 0 12px;background:#080d18;color:white;border:1px solid #40516a;border-radius:8px">
+<label style="display:flex;gap:10px;align-items:flex-start;color:#d6e0eb;font-size:13px;line-height:1.5">
+<input id="permissionCheck" type="checkbox" style="width:20px;height:20px;flex:0 0 auto;margin:0">
+<span>Saya pemilik video ini atau memiliki izin dari pemiliknya untuk mengunduh, mengedit, dan menyimpan hasilnya.</span>
+</label>
+<button class="secondary" id="prepareLink" type="button">PERIKSA LINK & IZIN</button>
+<p id="linkStatus" style="color:#a9bacd;font-size:13px">Belum ada link yang diperiksa.</p>
+<p style="color:#8193a8;font-size:12px">Catatan: link publik tidak otomatis memberi hak untuk mengunduh. Jika platform tidak menyediakan akses resmi yang diizinkan, unggah file video yang kamu miliki atau yang sudah diberikan pemiliknya.</p>
+</div>
+
+<div class="panel">
 <h3>🎬 Upload Video</h3>
 <label class="upload" for="file">📁 PILIH VIDEO DARI HP</label><p class="small">Tekan tombol Pilih file di bawah untuk membuka galeri atau pengelola file Android.</p>
 <input id="file" type="file" accept="video/*,.mp4,.m4v,.mov,.webm,.3gp,.mkv" aria-label="Pilih file video">
@@ -73,6 +87,28 @@ const preview=document.getElementById('preview');
 const exportBtn=document.getElementById('export');
 const status=document.getElementById('status');
 const download=document.getElementById('download');
+const sourceUrl=document.getElementById('sourceUrl');
+const permissionCheck=document.getElementById('permissionCheck');
+const prepareLink=document.getElementById('prepareLink');
+const linkStatus=document.getElementById('linkStatus');
+
+prepareLink.addEventListener('click',()=>{
+ const raw=sourceUrl.value.trim();
+ if(!raw){linkStatus.textContent='Tempel link TikTok atau YouTube terlebih dahulu.';return;}
+ let parsed;
+ try{parsed=new URL(raw);}catch(_){linkStatus.textContent='Format link tidak valid. Periksa kembali URL yang ditempel.';return;}
+ if(parsed.protocol!=='https:'){linkStatus.textContent='Gunakan link HTTPS yang aman.';return;}
+ const host=parsed.hostname.toLowerCase().replace(/^www\./,'');
+ const isYouTube=host==='youtube.com'||host==='m.youtube.com'||host==='youtu.be'||host==='youtube-nocookie.com';
+ const isTikTok=host==='tiktok.com'||host.endsWith('.tiktok.com');
+ if(!isYouTube&&!isTikTok){linkStatus.textContent='Sumber belum didukung. Gunakan link TikTok atau YouTube.';return;}
+ if(isYouTube&&!parsed.searchParams.has('v')&&!host==='youtu.be'&&!parsed.pathname.startsWith('/shorts/')){
+  linkStatus.textContent='Link YouTube tidak dikenali. Salin URL video atau Shorts yang lengkap.';return;
+ }
+ if(!permissionCheck.checked){linkStatus.textContent='Centang konfirmasi kepemilikan atau izin terlebih dahulu.';return;}
+ linkStatus.textContent='Link dan konfirmasi izin diterima. Untuk menjaga kepatuhan platform, aplikasi tidak mengunduh video langsung dari link. Silakan pilih file sumber yang kamu miliki atau yang diberikan pemiliknya pada bagian Upload Video.';
+ document.getElementById('file').scrollIntoView({behavior:'smooth',block:'center'});
+});
 let videoURL=null;
 let downloadURL=null;
 let exportBusy=false;
