@@ -102,7 +102,7 @@ prepareLink.addEventListener('click',()=>{
  const isYouTube=host==='youtube.com'||host==='m.youtube.com'||host==='youtu.be'||host==='youtube-nocookie.com';
  const isTikTok=host==='tiktok.com'||host.endsWith('.tiktok.com');
  if(!isYouTube&&!isTikTok){linkStatus.textContent='Sumber belum didukung. Gunakan link TikTok atau YouTube.';return;}
- if(isYouTube&&!parsed.searchParams.has('v')&&!host==='youtu.be'&&!parsed.pathname.startsWith('/shorts/')){
+ if(isYouTube&&host!=='youtu.be'&&!parsed.searchParams.has('v')&&!parsed.pathname.startsWith('/shorts/')&&!parsed.pathname.startsWith('/live/')){
   linkStatus.textContent='Link YouTube tidak dikenali. Salin URL video atau Shorts yang lengkap.';return;
  }
  if(!permissionCheck.checked){linkStatus.textContent='Centang konfirmasi kepemilikan atau izin terlebih dahulu.';return;}
