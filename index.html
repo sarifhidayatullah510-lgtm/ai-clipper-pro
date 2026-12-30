@@ -106,7 +106,7 @@ prepareLink.addEventListener('click',()=>{
   linkStatus.textContent='Gunakan URL HTTPS standar tanpa nama pengguna, kata sandi, atau port khusus.';
   return;
  }
- const host=parsed.hostname.toLowerCase().replace(/^www\\./,'');
+ const host=parsed.hostname.toLowerCase().replace(/^www\./,'');
  const isYouTube=['youtube.com','m.youtube.com','youtu.be','youtube-nocookie.com'].includes(host);
  const isTikTok=['tiktok.com','vm.tiktok.com','vt.tiktok.com'].includes(host)||host.endsWith('.tiktok.com');
  if(!isYouTube&&!isTikTok){linkStatus.textContent='Sumber belum didukung. Gunakan link TikTok atau YouTube resmi.';return;}
@@ -116,7 +116,7 @@ prepareLink.addEventListener('click',()=>{
   linkStatus.textContent='Link YouTube tidak dikenali. Salin URL video atau Shorts yang lengkap.';
   return;
  }
- if(isTikTok&&!/^\\/@[^/]+\\/video\\/\\d+/.test(parsed.pathname)&&!['vm.tiktok.com','vt.tiktok.com'].includes(host)){
+ if(isTikTok&&!/^\/@[^/]+\/video\/\d+/.test(parsed.pathname)&&!['vm.tiktok.com','vt.tiktok.com'].includes(host)){
   linkStatus.textContent='Link TikTok tidak dikenali. Gunakan link video TikTok, bukan halaman profil.';
   return;
  }
