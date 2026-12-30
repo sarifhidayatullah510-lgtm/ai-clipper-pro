@@ -74,11 +74,16 @@ const exportBtn=document.getElementById('export');
 const status=document.getElementById('status');
 const download=document.getElementById('download');
 let videoURL=null;
+let downloadURL=null;
+let exportBusy=false;
 
 status.textContent='Script aktif. Silakan pilih video.';
 file.addEventListener('change',()=>{
  const f=file.files && file.files[0];
  if(!f){status.textContent='Tidak ada file yang diterima.';return;}
+ if(!f.type.startsWith('video/') && !/\.(mp4|m4v|mov|webm|3gp|mkv)$/i.test(f.name)){status.textContent='File bukan video yang didukung.';file.value='';return;}
+ if(downloadURL){URL.revokeObjectURL(downloadURL);downloadURL=null;}
+ download.hidden=true;
  document.getElementById('info').textContent='File terdeteksi: '+f.name+' ('+(f.size/1024/1024).toFixed(1)+' MB)';
  status.textContent='File diterima. Menyiapkan preview...';
  if(videoURL)URL.revokeObjectURL(videoURL);
@@ -111,18 +116,9 @@ video.addEventListener('error',()=>{
  status.textContent=msg;
  document.getElementById('info').textContent=msg+' File: '+(file.files&&file.files[0]?file.files[0].name:'tidak tersedia');
 });
-video.onloadedmetadata=()=>{
- start.value=0;
- end.value=Math.min(15,video.duration).toFixed(1);
- end.max=video.duration;
- document.getElementById('info').textContent=
- 'Durasi video: '+video.duration.toFixed(1)+' detik';
- preview.disabled=false;
- exportBtn.disabled=false;
- status.textContent='Video siap diproses.';
-};
-
+// Metadata is handled by markVideoReady above so all controls share one readiness check.
 function getTimes(){
+ if(!Number.isFinite(video.duration)||video.duration<=0)throw Error('Tunggu sampai video selesai dimuat.');
  const s=Number(start.value);
  const e=Number(end.value);
  if(!Number.isFinite(s)||!Number.isFinite(e)||
@@ -184,6 +180,7 @@ async function getFFmpeg(){
 }
 
 exportBtn.onclick=async()=>{
+ if(exportBusy)return;
  const f=file.files&&file.files[0];
  if(!f){status.textContent='Pilih video terlebih dahulu.';return;}
  let ff;
@@ -191,6 +188,7 @@ exportBtn.onclick=async()=>{
  const outputName='output_video.mp4';
  try{
   const {s,e}=getTimes();
+  exportBusy=true;
   exportBtn.disabled=true;
   preview.disabled=true;
   autoAnalyze.disabled=true;
@@ -219,8 +217,9 @@ exportBtn.onclick=async()=>{
   if(result!==0)throw Error('FFmpeg gagal memproses video (kode '+result+').');
   const out=await ff.readFile(outputName);
   const blob=new Blob([out.buffer],{type:'video/mp4'});
-  const url=URL.createObjectURL(blob);
-  download.href=url;
+  if(downloadURL)URL.revokeObjectURL(downloadURL);
+  downloadURL=URL.createObjectURL(blob);
+  download.href=downloadURL;
   download.download='AI-CLIPPER-PRO-HQ.mp4';
   download.hidden=false;
   status.textContent='Selesai! Export MP4 kualitas tinggi berhasil. Resolusi asli dipertahankan.';
@@ -229,8 +228,9 @@ exportBtn.onclick=async()=>{
  }catch(err){
   status.textContent='Export gagal: '+(err&&err.message?err.message:String(err))+' Coba video lebih pendek atau ukuran lebih kecil.';
  }finally{
-  exportBtn.disabled=false;
-  preview.disabled=false;
+  exportBusy=false;
+  exportBtn.disabled=!(video.duration>0);
+  preview.disabled=!(video.duration>0);
   autoAnalyze.disabled=!(video.duration>=5);
  }
 };
@@ -271,7 +271,8 @@ autoAnalyze.onclick=async()=>{
    changes.push({t:frames[i].t,score:sum/frames[i].gray.length});
   }
   changes.sort((a,b)=>b.score-a.score);
-  const len=Math.max(5,Math.min(60,Number(document.getElementById('autoLength').value)||15));
+  const requestedLen=Math.max(5,Math.min(60,Number(document.getElementById('autoLength').value)||15));
+  const len=Math.min(requestedLen,video.duration);
   const picks=[];
   for(const x of changes){
    const s=Math.max(0,Math.min(video.duration-len,x.t-len/2));
@@ -285,7 +286,7 @@ autoAnalyze.onclick=async()=>{
    btn.onclick=()=>{start.value=p.s.toFixed(1);end.value=p.e.toFixed(1);autoSeek(p.s).then(()=>{status.textContent='Kandidat dipilih. Tekan Preview Klip.';}).catch(e=>status.textContent=e.message);};
    box.append(label,btn);autoResults.append(box);
   });
-  autoStatus.textContent=picks.length?'Selesai. Preview kandidat sebelum export.':'Tidak ditemukan kandidat yang cocok.';
+  autoStatus.textContent=picks.length?'Selesai. Ini kandidat berdasarkan perubahan visual, bukan penilaian isi video. Preview sebelum export.':'Tidak ditemukan kandidat yang cocok.';
  }catch(e){autoStatus.textContent='Analisis gagal: '+e.message;}
  finally{try{await autoSeek(Math.min(prior,Math.max(0,video.duration-.08)));}catch(e){}if(wasPlaying)video.play().catch(()=>{});autoBusy=false;autoAnalyze.disabled=false;}
 };
