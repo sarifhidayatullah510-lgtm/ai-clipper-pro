@@ -32,6 +32,20 @@ a{color:#63e6be;display:block;margin-top:18px;text-align:center}
 </header>
 <main>
 <div class="panel">
+<h3>🔗 Impor dari Link</h3>
+<p style="color:#a9bacd;font-size:13px">Tempel link video TikTok atau YouTube. Untuk melanjutkan, pastikan kamu pemilik video atau sudah mendapat izin dari pemiliknya.</p>
+<label for="sourceUrl">Link video</label>
+<input id="sourceUrl" type="url" inputmode="url" placeholder="https://www.youtube.com/watch?v=... atau https://www.tiktok.com/... " style="width:100%;padding:13px;margin:7px 0 12px;background:#080d18;color:white;border:1px solid #40516a;border-radius:8px">
+<label style="display:flex;gap:10px;align-items:flex-start;color:#d6e0eb;font-size:13px;line-height:1.5">
+<input id="permissionCheck" type="checkbox" style="width:20px;height:20px;flex:0 0 auto;margin:0">
+<span>Saya pemilik video ini atau memiliki izin dari pemiliknya untuk mengunduh, mengedit, dan menyimpan hasilnya.</span>
+</label>
+<button class="secondary" id="prepareLink" type="button">PERIKSA LINK & IZIN</button>
+<p id="linkStatus" style="color:#a9bacd;font-size:13px">Belum ada link yang diperiksa.</p>
+<p style="color:#8193a8;font-size:12px">Catatan: link publik tidak otomatis memberi hak untuk mengunduh. Jika platform tidak menyediakan akses resmi yang diizinkan, unggah file video yang kamu miliki atau yang sudah diberikan pemiliknya.</p>
+</div>
+
+<div class="panel">
 <h3>🎬 Upload Video</h3>
 <label class="upload" for="file">📁 PILIH VIDEO DARI HP</label><p class="small">Tekan tombol Pilih file di bawah untuk membuka galeri atau pengelola file Android.</p>
 <input id="file" type="file" accept="video/*,.mp4,.m4v,.mov,.webm,.3gp,.mkv" aria-label="Pilih file video">
@@ -73,12 +87,54 @@ const preview=document.getElementById('preview');
 const exportBtn=document.getElementById('export');
 const status=document.getElementById('status');
 const download=document.getElementById('download');
+const sourceUrl=document.getElementById('sourceUrl');
+const permissionCheck=document.getElementById('permissionCheck');
+const prepareLink=document.getElementById('prepareLink');
+const linkStatus=document.getElementById('linkStatus');
+
+function resetLinkCheck(){
+ linkStatus.textContent='Link berubah. Periksa kembali link dan konfirmasi izin.';
+}
+sourceUrl.addEventListener('input',resetLinkCheck);
+permissionCheck.addEventListener('change',resetLinkCheck);
+prepareLink.addEventListener('click',()=>{
+ const raw=sourceUrl.value.trim();
+ if(!raw){linkStatus.textContent='Tempel link TikTok atau YouTube terlebih dahulu.';return;}
+ let parsed;
+ try{parsed=new URL(raw);}catch(_){linkStatus.textContent='Format link tidak valid. Periksa kembali URL yang ditempel.';return;}
+ if(parsed.protocol!=='https:'||parsed.username||parsed.password||parsed.port){
+  linkStatus.textContent='Gunakan URL HTTPS standar tanpa nama pengguna, kata sandi, atau port khusus.';
+  return;
+ }
+ const host=parsed.hostname.toLowerCase().replace(/^www\./,'');
+ const isYouTube=['youtube.com','m.youtube.com','youtu.be','youtube-nocookie.com'].includes(host);
+ const isTikTok=['tiktok.com','vm.tiktok.com','vt.tiktok.com'].includes(host)||host.endsWith('.tiktok.com');
+ if(!isYouTube&&!isTikTok){linkStatus.textContent='Sumber belum didukung. Gunakan link TikTok atau YouTube resmi.';return;}
+ const validYouTube=host==='youtu.be'?parsed.pathname.length>1:
+  (parsed.searchParams.has('v')||parsed.pathname.startsWith('/shorts/')||parsed.pathname.startsWith('/live/')||parsed.pathname.startsWith('/embed/'));
+ if(isYouTube&&!validYouTube){
+  linkStatus.textContent='Link YouTube tidak dikenali. Salin URL video atau Shorts yang lengkap.';
+  return;
+ }
+ if(isTikTok&&!/^\/@[^/]+\/video\/\d+/.test(parsed.pathname)&&!['vm.tiktok.com','vt.tiktok.com'].includes(host)){
+  linkStatus.textContent='Link TikTok tidak dikenali. Gunakan link video TikTok, bukan halaman profil.';
+  return;
+ }
+ if(!permissionCheck.checked){linkStatus.textContent='Centang konfirmasi kepemilikan atau izin terlebih dahulu.';return;}
+ linkStatus.textContent='Format link dikenali dan konfirmasi izin diterima. Ini belum membuktikan hak akses atau menyediakan file video. Jika tidak ada akses resmi yang diizinkan, unggah file sumber yang kamu miliki atau yang diberikan pemiliknya pada bagian Upload Video.';
+ document.getElementById('file').scrollIntoView({behavior:'smooth',block:'center'});
+});
 let videoURL=null;
+let downloadURL=null;
+let exportBusy=false;
 
 status.textContent='Script aktif. Silakan pilih video.';
 file.addEventListener('change',()=>{
  const f=file.files && file.files[0];
  if(!f){status.textContent='Tidak ada file yang diterima.';return;}
+ if(!f.type.startsWith('video/') && !/\.(mp4|m4v|mov|webm|3gp|mkv)$/i.test(f.name)){status.textContent='File bukan video yang didukung.';file.value='';return;}
+ if(downloadURL){URL.revokeObjectURL(downloadURL);downloadURL=null;}
+ download.hidden=true;
  document.getElementById('info').textContent='File terdeteksi: '+f.name+' ('+(f.size/1024/1024).toFixed(1)+' MB)';
  status.textContent='File diterima. Menyiapkan preview...';
  if(videoURL)URL.revokeObjectURL(videoURL);
@@ -111,18 +167,9 @@ video.addEventListener('error',()=>{
  status.textContent=msg;
  document.getElementById('info').textContent=msg+' File: '+(file.files&&file.files[0]?file.files[0].name:'tidak tersedia');
 });
-video.onloadedmetadata=()=>{
- start.value=0;
- end.value=Math.min(15,video.duration).toFixed(1);
- end.max=video.duration;
- document.getElementById('info').textContent=
- 'Durasi video: '+video.duration.toFixed(1)+' detik';
- preview.disabled=false;
- exportBtn.disabled=false;
- status.textContent='Video siap diproses.';
-};
-
+// Metadata is handled by markVideoReady above so all controls share one readiness check.
 function getTimes(){
+ if(!Number.isFinite(video.duration)||video.duration<=0)throw Error('Tunggu sampai video selesai dimuat.');
  const s=Number(start.value);
  const e=Number(end.value);
  if(!Number.isFinite(s)||!Number.isFinite(e)||
@@ -164,18 +211,37 @@ async function getFFmpeg(){
  if(ffmpegInstance)return ffmpegInstance;
  if(!ffmpegLoading){
   ffmpegLoading=(async()=>{
-   status.textContent='Memuat mesin export kualitas tinggi (pertama kali bisa agak lama)...';
+   status.textContent='Memuat mesin export (pertama kali bisa agak lama)...';
    const {FFmpeg}=await import('https://unpkg.com/@ffmpeg/ffmpeg@0.12.10/dist/esm/index.js');
    const {toBlobURL}=await import('https://unpkg.com/@ffmpeg/util@0.12.1/dist/esm/index.js');
    const ff=new FFmpeg();
    ff.on('progress',({progress})=>{
-    status.textContent='Memproses video kualitas tinggi... '+Math.round(progress*100)+'%';
+    status.textContent='Memproses video... '+Math.round(progress*100)+'%';
    });
+   const packageBase='https://unpkg.com/@ffmpeg/ffmpeg@0.12.10/dist/esm';
+   const workerResponse=await fetch(packageBase+'/worker.js');
+   if(!workerResponse.ok)throw Error('Gagal mengambil FFmpeg worker ('+workerResponse.status+').');
+   let workerSource=await workerResponse.text();
+   workerSource=workerSource
+    .replaceAll('"./const.js"','"'+packageBase+'/const.js"')
+    .replaceAll('"./utils.js"','"'+packageBase+'/utils.js"')
+    .replaceAll('"./errors.js"','"'+packageBase+'/errors.js"');
+   const classWorkerURL=URL.createObjectURL(new Blob([workerSource],{type:'text/javascript'}));
    const base='https://unpkg.com/@ffmpeg/core@0.12.6/dist/esm';
-   await ff.load({
-    coreURL:await toBlobURL(base+'/ffmpeg-core.js','text/javascript'),
-    wasmURL:await toBlobURL(base+'/ffmpeg-core.wasm','application/wasm')
-   });
+   let coreURL=null;
+   let wasmURL=null;
+   try{
+    coreURL=await toBlobURL(base+'/ffmpeg-core.js','text/javascript');
+    wasmURL=await toBlobURL(base+'/ffmpeg-core.wasm','application/wasm');
+    await ff.load({classWorkerURL,coreURL,wasmURL});
+   }catch(err){
+    try{ff.terminate();}catch(_){}
+    throw err;
+   }finally{
+    URL.revokeObjectURL(classWorkerURL);
+    if(coreURL)URL.revokeObjectURL(coreURL);
+    if(wasmURL)URL.revokeObjectURL(wasmURL);
+   }
    ffmpegInstance=ff;
    return ff;
   })().catch(err=>{ffmpegLoading=null;throw err;});
@@ -184,6 +250,7 @@ async function getFFmpeg(){
 }
 
 exportBtn.onclick=async()=>{
+ if(exportBusy)return;
  const f=file.files&&file.files[0];
  if(!f){status.textContent='Pilih video terlebih dahulu.';return;}
  let ff;
@@ -191,6 +258,7 @@ exportBtn.onclick=async()=>{
  const outputName='output_video.mp4';
  try{
   const {s,e}=getTimes();
+  exportBusy=true;
   exportBtn.disabled=true;
   preview.disabled=true;
   autoAnalyze.disabled=true;
@@ -201,7 +269,7 @@ exportBtn.onclick=async()=>{
   try{await ff.deleteFile(outputName);}catch(_){}
   const data=new Uint8Array(await f.arrayBuffer());
   await ff.writeFile(inputName,data);
-  status.textContent='Memotong video dengan kualitas tinggi...';
+  status.textContent='Memotong video...';
   const result=await ff.exec([
    '-ss',String(s),
    '-i',inputName,
@@ -209,28 +277,30 @@ exportBtn.onclick=async()=>{
    '-map','0:v:0',
    '-map','0:a?',
    '-c:v','libx264',
-   '-preset','veryfast',
-   '-crf','18',
+   '-preset','ultrafast',
+   '-crf','23',
    '-c:a','aac',
-   '-b:a','192k',
+   '-b:a','128k',
    '-movflags','+faststart',
    outputName
   ]);
   if(result!==0)throw Error('FFmpeg gagal memproses video (kode '+result+').');
   const out=await ff.readFile(outputName);
   const blob=new Blob([out.buffer],{type:'video/mp4'});
-  const url=URL.createObjectURL(blob);
-  download.href=url;
-  download.download='AI-CLIPPER-PRO-HQ.mp4';
+  if(downloadURL)URL.revokeObjectURL(downloadURL);
+  downloadURL=URL.createObjectURL(blob);
+  download.href=downloadURL;
+  download.download='AI-CLIPPER-PRO.mp4';
   download.hidden=false;
-  status.textContent='Selesai! Export MP4 kualitas tinggi berhasil. Resolusi asli dipertahankan.';
+  status.textContent='Selesai! Export MP4 berhasil. Resolusi asli dipertahankan.';
   await ff.deleteFile(inputName);
   await ff.deleteFile(outputName);
  }catch(err){
   status.textContent='Export gagal: '+(err&&err.message?err.message:String(err))+' Coba video lebih pendek atau ukuran lebih kecil.';
  }finally{
-  exportBtn.disabled=false;
-  preview.disabled=false;
+  exportBusy=false;
+  exportBtn.disabled=!(video.duration>0);
+  preview.disabled=!(video.duration>0);
   autoAnalyze.disabled=!(video.duration>=5);
  }
 };
@@ -271,7 +341,8 @@ autoAnalyze.onclick=async()=>{
    changes.push({t:frames[i].t,score:sum/frames[i].gray.length});
   }
   changes.sort((a,b)=>b.score-a.score);
-  const len=Math.max(5,Math.min(60,Number(document.getElementById('autoLength').value)||15));
+  const requestedLen=Math.max(5,Math.min(60,Number(document.getElementById('autoLength').value)||15));
+  const len=Math.min(requestedLen,video.duration);
   const picks=[];
   for(const x of changes){
    const s=Math.max(0,Math.min(video.duration-len,x.t-len/2));
@@ -285,7 +356,7 @@ autoAnalyze.onclick=async()=>{
    btn.onclick=()=>{start.value=p.s.toFixed(1);end.value=p.e.toFixed(1);autoSeek(p.s).then(()=>{status.textContent='Kandidat dipilih. Tekan Preview Klip.';}).catch(e=>status.textContent=e.message);};
    box.append(label,btn);autoResults.append(box);
   });
-  autoStatus.textContent=picks.length?'Selesai. Preview kandidat sebelum export.':'Tidak ditemukan kandidat yang cocok.';
+  autoStatus.textContent=picks.length?'Selesai. Ini kandidat berdasarkan perubahan visual, bukan penilaian isi video. Preview sebelum export.':'Tidak ditemukan kandidat yang cocok.';
  }catch(e){autoStatus.textContent='Analisis gagal: '+e.message;}
  finally{try{await autoSeek(Math.min(prior,Math.max(0,video.duration-.08)));}catch(e){}if(wasPlaying)video.play().catch(()=>{});autoBusy=false;autoAnalyze.disabled=false;}
 };
