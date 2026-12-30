@@ -92,21 +92,36 @@ const permissionCheck=document.getElementById('permissionCheck');
 const prepareLink=document.getElementById('prepareLink');
 const linkStatus=document.getElementById('linkStatus');
 
+function resetLinkCheck(){
+ linkStatus.textContent='Link berubah. Periksa kembali link dan konfirmasi izin.';
+}
+sourceUrl.addEventListener('input',resetLinkCheck);
+permissionCheck.addEventListener('change',resetLinkCheck);
 prepareLink.addEventListener('click',()=>{
  const raw=sourceUrl.value.trim();
  if(!raw){linkStatus.textContent='Tempel link TikTok atau YouTube terlebih dahulu.';return;}
  let parsed;
  try{parsed=new URL(raw);}catch(_){linkStatus.textContent='Format link tidak valid. Periksa kembali URL yang ditempel.';return;}
- if(parsed.protocol!=='https:'){linkStatus.textContent='Gunakan link HTTPS yang aman.';return;}
- const host=parsed.hostname.toLowerCase().replace(/^www\./,'');
- const isYouTube=host==='youtube.com'||host==='m.youtube.com'||host==='youtu.be'||host==='youtube-nocookie.com';
- const isTikTok=host==='tiktok.com'||host.endsWith('.tiktok.com');
- if(!isYouTube&&!isTikTok){linkStatus.textContent='Sumber belum didukung. Gunakan link TikTok atau YouTube.';return;}
- if(isYouTube&&host!=='youtu.be'&&!parsed.searchParams.has('v')&&!parsed.pathname.startsWith('/shorts/')&&!parsed.pathname.startsWith('/live/')){
-  linkStatus.textContent='Link YouTube tidak dikenali. Salin URL video atau Shorts yang lengkap.';return;
+ if(parsed.protocol!=='https:'||parsed.username||parsed.password||parsed.port){
+  linkStatus.textContent='Gunakan URL HTTPS standar tanpa nama pengguna, kata sandi, atau port khusus.';
+  return;
+ }
+ const host=parsed.hostname.toLowerCase().replace(/^www\\./,'');
+ const isYouTube=['youtube.com','m.youtube.com','youtu.be','youtube-nocookie.com'].includes(host);
+ const isTikTok=['tiktok.com','vm.tiktok.com','vt.tiktok.com'].includes(host)||host.endsWith('.tiktok.com');
+ if(!isYouTube&&!isTikTok){linkStatus.textContent='Sumber belum didukung. Gunakan link TikTok atau YouTube resmi.';return;}
+ const validYouTube=host==='youtu.be'?parsed.pathname.length>1:
+  (parsed.searchParams.has('v')||parsed.pathname.startsWith('/shorts/')||parsed.pathname.startsWith('/live/')||parsed.pathname.startsWith('/embed/'));
+ if(isYouTube&&!validYouTube){
+  linkStatus.textContent='Link YouTube tidak dikenali. Salin URL video atau Shorts yang lengkap.';
+  return;
+ }
+ if(isTikTok&&!/^\\/@[^/]+\\/video\\/\\d+/.test(parsed.pathname)&&!['vm.tiktok.com','vt.tiktok.com'].includes(host)){
+  linkStatus.textContent='Link TikTok tidak dikenali. Gunakan link video TikTok, bukan halaman profil.';
+  return;
  }
  if(!permissionCheck.checked){linkStatus.textContent='Centang konfirmasi kepemilikan atau izin terlebih dahulu.';return;}
- linkStatus.textContent='Link dan konfirmasi izin diterima. Untuk menjaga kepatuhan platform, aplikasi tidak mengunduh video langsung dari link. Silakan pilih file sumber yang kamu miliki atau yang diberikan pemiliknya pada bagian Upload Video.';
+ linkStatus.textContent='Format link dikenali dan konfirmasi izin diterima. Ini belum membuktikan hak akses atau menyediakan file video. Jika tidak ada akses resmi yang diizinkan, unggah file sumber yang kamu miliki atau yang diberikan pemiliknya pada bagian Upload Video.';
  document.getElementById('file').scrollIntoView({behavior:'smooth',block:'center'});
 });
 let videoURL=null;
