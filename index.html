@@ -100,8 +100,11 @@ permissionCheck.addEventListener('change',resetLinkCheck);
 prepareLink.addEventListener('click',()=>{
  const raw=sourceUrl.value.trim();
  if(!raw){linkStatus.textContent='Tempel link TikTok atau YouTube terlebih dahulu.';return;}
+ // Normalize common Android clipboard variants (backslashes and hidden spaces).
+ const normalized=raw.replace(/[\\\\]/g,'/').replace(/[\\u200B-\\u200D\\uFEFF]/g,'').replace(/\\s+/g,'');
+ sourceUrl.value=normalized;
  let parsed;
- try{parsed=new URL(raw);}catch(_){linkStatus.textContent='Format link tidak valid. Periksa kembali URL yang ditempel.';return;}
+ try{parsed=new URL(normalized);}catch(_){linkStatus.textContent='Format link tidak valid. Tempel ulang tautan lengkap dari menu Bagikan.';return;}
  if(parsed.protocol!=='https:'||parsed.username||parsed.password||parsed.port){
   linkStatus.textContent='Gunakan URL HTTPS standar tanpa nama pengguna, kata sandi, atau port khusus.';
   return;
